@@ -1,0 +1,30 @@
+# Python cache
+__pycache__/
+*.pyc
+
+# Environment folders
+env/
+venv/
+.venv/
+
+# Streamlit secrets
+.streamlit/secrets.toml
+
+# Jupyter & VS Code
+.ipynb_checkpoints/
+.vscode/
+
+# System files
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Any data folders you don't want in GitHub
+data/
+datasets/
+*.csv
+
+# Streamlit cache
+.streamlit/
