@@ -5,15 +5,41 @@ import numpy as np
 import matplotlib.pyplot as plt
 import seaborn as sns
 from io import BytesIO
+import os
 
 st.set_page_config(page_title="Real Estate Investment Dashboard", layout="wide")
 
 # --------------------------
 # Utilities / Helpers
 # --------------------------
+
 @st.cache_data(show_spinner=False)
-def load_data(path="India_housing_Prices.csv"):
-    df = pd.read_csv(path)
+def load_data(path):
+    """
+    Load dataset from a path. Supports plain CSV and gzip-compressed CSV (.gz).
+    We let pandas infer compression but manually choose when necessary.
+    Returns a DataFrame.
+    """
+    # safety: expand user & absolute path
+    path = os.path.expanduser(path)
+
+    if not os.path.exists(path):
+        # try alternate extensions if available
+        alt_csv = None
+        if path.endswith(".csv"):
+            alt_csv = path + ".gz"
+        elif path.endswith(".csv.gz") or path.endswith(".gz"):
+            alt_csv = path.replace(".gz", "")  # try removing .gz
+        else:
+            alt_csv = path + ".gz"
+
+        if alt_csv and os.path.exists(alt_csv):
+            path = alt_csv
+        else:
+            raise FileNotFoundError(path)
+
+    # let pandas auto-detect compression (compression='infer')
+    df = pd.read_csv(path, compression='infer')
     return df
 
 def classify_investment(score):
@@ -28,19 +54,41 @@ def classify_investment(score):
         return "Risky"
 
 def calc_future_price(current_price_lakhs, r=0.08, t=5):
+    """Compound growth: Future = current * (1+r)^t"""
     return current_price_lakhs * ((1 + r) ** t)
 
-def download_df_as_csv(df):
+def download_df_as_csv(df, filename="export.csv"):
+    """
+    Return CSV bytes for Streamlit download:
+    st.download_button(label, data=download_df_as_csv(df), file_name="export.csv")
+    """
     return df.to_csv(index=False).encode('utf-8')
+
 
 # --------------------------
 # Load dataset
 # --------------------------
-DATA_PATH = "India_housing_Prices.csv"
+# Prefer gzip if present — set to your preferred default filename (we'll detect)
+CSV_NAME = "India_housing_Prices.csv"
+GZ_NAME = "India_housing_Prices.csv.gz"
+
+# choose the path that exists (prefer gz)
+if os.path.exists(GZ_NAME):
+    DATA_PATH = GZ_NAME
+elif os.path.exists(CSV_NAME):
+    DATA_PATH = CSV_NAME
+else:
+    # fallback to CSV (load_data will attempt to find neighbors if possible)
+    DATA_PATH = CSV_NAME
+
 try:
     df = load_data(DATA_PATH)
 except FileNotFoundError:
-    st.error(f"File not found: {DATA_PATH}. Put your CSV in the project folder or update DATA_PATH.")
+    st.error(
+        f"Dataset not found. Looking for:\n• {GZ_NAME}\n• {CSV_NAME}\n\n"
+        "Please place one of these files into the project folder "
+        "or update DATA_PATH to point to your dataset."
+    )
     st.stop()
 
 # ensure expected columns exist (safe defaults)
